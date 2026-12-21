@@ -444,7 +444,11 @@ describe("ShopForm map-section hardening", () => {
       screen.getByRole("button", { name: /yes, it is local\/independent/i }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /submit for review/i }));
+    const submitButton = screen.getByRole("button", {
+      name: /submit for review/i,
+    });
+    await waitFor(() => expect(submitButton).toBeEnabled());
+    fireEvent.click(submitButton);
 
     await waitFor(() => {
       expect(mockState.handleLocationSubmit).toHaveBeenCalled();
