@@ -7,7 +7,7 @@ Guide for AI agents working in the Wich-Wayz-Map codebase.
 **Wich-Wayz-Map** is a full-stack React + TypeScript application for discovering, rating, and managing sandwich shops. It features an interactive Mapbox map, Turso (hosted SQLite) database, Firebase authentication, and Stripe payment processing for membership gating.
 
 - **Tech Stack**: React 18, TypeScript 5, Vite 6, Mapbox GL JS, Turso, Firebase Auth, Stripe
-- **Node Version**: 20.x (specified in package.json engines)
+- **Node Version**: 22.x (`>=22.19.0 <23` in `package.json` engines)
 - **Dev Server Port**: 3100
 - **Preview Server Port**: 5000
 
