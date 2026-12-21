@@ -2,12 +2,14 @@ import Select, { GroupBase, MultiValue, StylesConfig } from "react-select";
 import { InputMask } from "@react-input/mask";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { HiTrash, HiMap, HiSave, HiSparkles, HiRefresh } from "react-icons/hi";
 
 import { useAddShopForm } from "@/hooks/useAddShopForm";
 import { useChromeAI } from "@/hooks/useChromeAI";
 import { coerceNumber } from "@/utils/normalizers";
 import { useTheme } from "@hooks/useTheme";
+import MapPreview from "@components/Map/MapPreview";
 import AddCategoryModal from "@components/Modal/AddCategoryModal";
 
 import { AddAShopPayload, LocationStatus } from "@/types/dataTypes";
@@ -885,6 +887,49 @@ const ShopForm = ({
     setLookupMessage("");
     setAddressSuggestions([]);
     setPendingParsedAddress(null);
+  };
+
+  const handleMapAddressUpdate = (
+    next: AddressDraft | ((prev: AddressDraft) => AddressDraft),
+  ) => {
+    const resolvedAddress =
+      typeof next === "function" ? next(derivedAddress) : next;
+
+    const streetAddress = (resolvedAddress.streetAddress ?? "").trim();
+    const line2 = (resolvedAddress.streetAddressSecond ?? "").trim();
+    const city = (resolvedAddress.city ?? "").trim();
+    const state = (resolvedAddress.state ?? "").trim().toUpperCase();
+    const postalCode = (resolvedAddress.postalCode ?? "").trim();
+    const country = (resolvedAddress.country ?? "").trim().toUpperCase();
+    const latitude = coerceNumber(resolvedAddress.latitude);
+    const longitude = coerceNumber(resolvedAddress.longitude);
+
+    setIsManualAddressOpen(false);
+    setAddressLocked(true);
+    setValue("address", streetAddress, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("address_first", streetAddress, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("address_second", line2, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("city", city, { shouldDirty: true, shouldValidate: true });
+    setValue("state", state, { shouldDirty: true, shouldValidate: true });
+    setValue("postcode", postalCode, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("country", country, { shouldDirty: true, shouldValidate: true });
+    setValue("latitude", latitude, { shouldDirty: true, shouldValidate: true });
+    setValue("longitude", longitude, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
   const canSubmit =
