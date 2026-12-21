@@ -34,7 +34,7 @@
 
 ### Prerequisites
 
-- **Node.js** ≥ 18.x and **npm** (or `pnpm`/`yarn`) installed.
+- **Node.js** 22.x (22.19.0 or newer) and **npm** (or `pnpm`/`yarn`) installed.
 - A **Mapbox** account to obtain an access token.
 - A **Turso** database. You will need the database URL and an auth token.
 - A **Stripe** account to set up checkout sessions and webhooks.
