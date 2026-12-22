@@ -10,7 +10,19 @@
   node_bundler = "esbuild"
 
 [functions.api]
+  external_node_modules = ["@libsql/client", "@libsql/linux-x64-gnu", "bcryptjs", "firebase-admin", "jose", "stripe"]
   included_files = ["server/api/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api?path=:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
 
 [[headers]]
   for = "/"

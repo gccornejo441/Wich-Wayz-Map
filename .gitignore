@@ -103,3 +103,5 @@ migrations/004_add_auth_provider.sql
 
 .claude/*
 .clinerules/*``
+# Local Netlify folder
+.netlify

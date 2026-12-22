@@ -1,34 +1,35 @@
 import apiHandler from "../../api/index.js";
 
-export const config = {
-  path: "/api/*",
-};
-
-export default async function handler(request) {
-  const url = new URL(request.url);
-  const rawBody = Buffer.from(await request.arrayBuffer());
-  const routePath = url.pathname.replace(/^\/api\/?/, "");
-  const query = Object.fromEntries(url.searchParams);
+export async function handler(event) {
+  const originalPath = event.queryStringParameters?.path || event.path || "";
+  const routePath = originalPath.replace(/^\/api\/?/, "");
+  const query = event.queryStringParameters || {};
   query.path = routePath;
 
-  const contentType = request.headers.get("content-type") || "";
-  let body = rawBody.toString();
+  const headers = event.headers || {};
+  const contentType = headers["content-type"] || headers["Content-Type"] || "";
+  let body = event.body || "";
   if (body && contentType.includes("application/json")) {
     try {
-      body = JSON.parse(body);
+      body = JSON.parse(
+        event.isBase64Encoded ? Buffer.from(body, "base64").toString() : body,
+      );
     } catch {
-      body = rawBody.toString();
+      body = event.body || "";
     }
   }
 
   const req = {
-    method: request.method,
-    headers: Object.fromEntries(request.headers),
+    method: event.httpMethod || "GET",
+    headers,
     query,
     body,
     params: {},
     on(event, listener) {
-      if (event === "data" && rawBody.length > 0) listener(rawBody);
+      if (event === "data" && body)
+        listener(
+          Buffer.from(typeof body === "string" ? body : JSON.stringify(body)),
+        );
       if (event === "end") listener();
       return this;
     },
@@ -68,8 +69,9 @@ export default async function handler(request) {
 
   await apiHandler(req, res);
 
-  return new Response(responseBody, {
-    status: statusCode,
-    headers: responseHeaders,
-  });
+  return {
+    statusCode,
+    headers: Object.fromEntries(responseHeaders),
+    body: responseBody,
+  };
 }
