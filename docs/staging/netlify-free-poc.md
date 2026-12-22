@@ -10,7 +10,7 @@ Only the dedicated staging branch is deployed. Deploy previews and other branch 
 
 1. Open a source PR against the dedicated staging branch and run the Node 22 repository checks before deployment.
 2. Review the source diff, dependency changes, and confirmation that no Production environment values or integrations are referenced.
-3. Merge the approved change into the staging branch. Deploy that exact branch commit to the Netlify staging site using the Netlify CLI; include the commit SHA in the deploy message.
+3. Merge the approved change into the staging branch. Deploy that exact branch commit to the Netlify staging site with `netlify deploy --remote --prod`; include the Git commit SHA in the deploy message. The Linux remote build installs the platform-specific libsql adapter. A function bundle built locally on Windows can omit that Linux-only optional package and cause API 500 responses.
 4. Verify the deploy ID and deployed commit, then run the staging smoke and authenticated synthetic-data flows. Confirm database writes exist only in the staging Turso database.
 5. Record the commit, deploy URL, API checks, authentication/geolocation results, and any known limitations on issue #164 and the implementation PR.
 6. Promotion to Production is a separate change requiring explicit approval and the repository's normal Production PR/deployment process. A staging success does not itself authorize Production deployment.
