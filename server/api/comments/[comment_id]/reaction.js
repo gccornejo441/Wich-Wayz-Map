@@ -1,5 +1,5 @@
 import { executeQuery } from "../../lib/db.js";
-import { withActiveAccount } from "../../lib/withAuth.js";
+import { withVerifiedAccount } from "../../lib/withAuth.js";
 
 const REACTION_TYPES = new Set([
   "like",
@@ -156,4 +156,4 @@ async function setCommentReaction(req, res) {
   }
 }
 
-export default withActiveAccount(setCommentReaction);
+export default withVerifiedAccount(setCommentReaction);

@@ -194,9 +194,11 @@ async function handler(req, res) {
           !existingUser.firebase_uid ||
           String(existingUser.firebase_uid).trim() === ""
         ) {
-          console.warn(
-            `Linking Firebase UID ${uid} to existing email account: ${email}`,
-          );
+          if (!emailVerified) {
+            return res.status(403).json({
+              error: "Verified email required to link this account",
+            });
+          }
 
           const args = [uid, verified];
           let sql = `UPDATE users SET firebase_uid = ?, verified = ?`;
@@ -221,36 +223,11 @@ async function handler(req, res) {
             usersTable.hasDeletedAt,
           );
         } else if (existingUser.firebase_uid !== uid) {
-          console.warn(
-            `Updating Firebase UID for ${email} from ${existingUser.firebase_uid} to ${uid}`,
-          );
-
-          const args = [uid, verified];
-          let sql = `UPDATE users SET firebase_uid = ?, verified = ?`;
-
-          if (usersTable.hasAuthProvider) {
-            sql += ", auth_provider = ?";
-            args.push(authProvider);
-          }
-
-          sql += `, last_login = CURRENT_TIMESTAMP, date_modified = CURRENT_TIMESTAMP
-                  WHERE LOWER(email) = LOWER(?)`;
-          if (usersTable.hasDeletedAt) {
-            sql += " AND deleted_at IS NULL";
-          }
-          args.push(email);
-
-          await turso.execute({ sql, args });
-
-          result = await getActiveUserByFirebaseUid(
-            turso,
-            uid,
-            usersTable.hasDeletedAt,
-          );
+          return res.status(409).json({
+            error: "An account already exists for this email address",
+          });
         }
       } else {
-        console.warn(`Creating new Firebase user for email: ${email}`);
-
         await createFirebaseUser({
           turso,
           usersTable,

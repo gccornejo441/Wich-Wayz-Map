@@ -1,6 +1,6 @@
 import { executeQuery } from "../lib/db.js";
 import { verifyFirebaseToken } from "../lib/firebaseAdmin.js";
-import { withActiveAccount } from "../lib/withAuth.js";
+import { withVerifiedAccount } from "../lib/withAuth.js";
 import { createHash } from "node:crypto";
 
 const gravatarHash = (email) =>
@@ -159,7 +159,7 @@ export default async function handleComments(req, res) {
   }
 }
 
-const handleAuthenticatedCommentMutations = withActiveAccount(
+const handleAuthenticatedCommentMutations = withVerifiedAccount(
   async (req, res) => {
     const { shop_id } = req.query;
     if (req.method === "PUT") {

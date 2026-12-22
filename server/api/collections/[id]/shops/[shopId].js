@@ -1,5 +1,5 @@
 import { executeQuery } from "../../../lib/db.js";
-import { withDbUser } from "../../../lib/withAuth.js";
+import { withVerifiedAccount } from "../../../lib/withAuth.js";
 
 const parseId = (value) => {
   const parsed = Number(value);
@@ -66,4 +66,4 @@ async function handler(req, res) {
   }
 }
 
-export default withDbUser(handler);
+export default withVerifiedAccount(handler);

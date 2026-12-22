@@ -1,5 +1,5 @@
 import { db, executeQuery } from "../lib/db.js";
-import { withDbUser } from "../lib/withAuth.js";
+import { withVerifiedAccount } from "../lib/withAuth.js";
 
 const validVisibility = (value) => {
   if (value === "public" || value === "unlisted" || value === "private") {
@@ -116,4 +116,4 @@ async function handler(req, res) {
   res.status(405).json({ message: "Method Not Allowed" });
 }
 
-export default withDbUser(handler);
+export default withVerifiedAccount(handler);

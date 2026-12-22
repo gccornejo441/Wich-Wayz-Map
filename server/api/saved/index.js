@@ -1,5 +1,5 @@
 import { executeQuery } from "../lib/db.js";
-import { withDbUser } from "../lib/withAuth.js";
+import { withVerifiedAccount } from "../lib/withAuth.js";
 
 const mapRow = (row) => ({
   shopId: Number(row.shop_id ?? row.shopId),
@@ -29,4 +29,4 @@ async function getSavedShops(req, res) {
   }
 }
 
-export default withDbUser(getSavedShops);
+export default withVerifiedAccount(getSavedShops);

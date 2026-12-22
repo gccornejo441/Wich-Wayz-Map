@@ -1,4 +1,4 @@
-import { withActiveAccount } from "./lib/withAuth.js";
+import { withVerifiedAccount } from "./lib/withAuth.js";
 import { executeQuery } from "./lib/db.js";
 import { createHash } from "node:crypto";
 
@@ -73,4 +73,4 @@ async function createComment(req, res) {
   }
 }
 
-export default withActiveAccount(createComment);
+export default withVerifiedAccount(createComment);

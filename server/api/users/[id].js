@@ -1,213 +1,200 @@
 import { executeQuery } from "../lib/db.js";
+import { withDbUser } from "../lib/withAuth.js";
 import { sanitizeUsername, validateUsername } from "../lib/username.js";
 
-const hasUsernameFinalizedAt = async () => {
-  const columns = await executeQuery("PRAGMA table_info(users)");
-  return columns.some(
-    (column) => String(column.name) === "username_finalized_at",
-  );
-};
+const PROFILE_FIELDS = new Set([
+  "first_name",
+  "last_name",
+  "username",
+  "avatar",
+  "bio",
+  "favorite_sandwich",
+  "favorite_shop_id",
+  "profile_visibility",
+]);
 
-const buildDeletedEmail = (userId) =>
-  `deleted-user-${userId}-${Date.now()}@deleted.local`;
+const SAFE_USER_COLUMNS = `id, firebase_uid, email, username, username_finalized_at,
+  verified, first_name, last_name, role, membership_status, account_status,
+  avatar, bio, favorite_sandwich, favorite_shop_id, profile_visibility,
+  auth_provider, date_created, last_login`;
 
-export default async function handler(req, res) {
-  const { id } = req.query;
-  const userId = Number(id);
+const toSafeUser = (user) => ({
+  id: user.id,
+  firebaseUid: user.firebase_uid,
+  email: user.email,
+  username: user.username,
+  usernameFinalizedAt: user.username_finalized_at ?? null,
+  verified: Boolean(user.verified),
+  firstName: user.first_name ?? null,
+  lastName: user.last_name ?? null,
+  role: user.role,
+  membershipStatus: user.membership_status,
+  accountStatus: user.account_status,
+  avatar: user.avatar ?? null,
+  bio: user.bio ?? null,
+  favoriteSandwich: user.favorite_sandwich ?? null,
+  favoriteShopId:
+    user.favorite_shop_id == null ? null : Number(user.favorite_shop_id),
+  profileVisibility: user.profile_visibility || "public",
+  authProvider: user.auth_provider || "password",
+  dateCreated: user.date_created,
+  lastLogin: user.last_login ?? null,
+});
 
-  if (!userId) {
-    res.status(400).json({ message: "Invalid user id" });
-    return;
+const isAdmin = (req) => req.dbUser.role === "admin";
+
+async function handler(req, res) {
+  const userId = Number(req.query.id);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return res.status(400).json({ message: "Invalid user id" });
+  }
+
+  if (Number(req.dbUser.id) !== userId && !isAdmin(req)) {
+    return res.status(403).json({ message: "Access denied" });
   }
 
   if (req.method === "GET") {
     try {
       const rows = await executeQuery(
-        "SELECT * FROM users WHERE id = ? AND deleted_at IS NULL",
+        `SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
         [userId],
       );
-      if (!rows.length) {
-        res.status(404).json({ message: "User not found" });
-        return;
-      }
-      res.status(200).json(rows[0]);
+      if (!rows.length)
+        return res.status(404).json({ message: "User not found" });
+      return res.status(200).json(toSafeUser(rows[0]));
     } catch (error) {
-      console.error("Failed to fetch user:", error);
-      res.status(500).json({ message: "Failed to fetch user" });
+      console.error("Failed to fetch user profile:", error);
+      return res.status(500).json({ message: "Failed to fetch user" });
     }
-    return;
   }
 
   if (req.method === "PATCH" || req.method === "PUT") {
-    const {
-      role,
-      membershipStatus,
-      accountStatus,
-      first_name,
-      last_name,
-      username,
-      avatar,
-      bio,
-      favorite_sandwich,
-      favorite_shop_id,
-      profile_visibility,
-    } = req.body || {};
+    const updatesBody =
+      req.body && typeof req.body === "object" ? req.body : {};
+    const keys = Object.keys(updatesBody);
+    const forbidden = keys.filter(
+      (key) =>
+        !PROFILE_FIELDS.has(key) &&
+        !(key === "role" && isAdmin(req)) &&
+        !(key === "accountStatus" && isAdmin(req)),
+    );
+    if (forbidden.length) {
+      return res
+        .status(403)
+        .json({ message: "One or more fields cannot be modified" });
+    }
 
     const updates = [];
     const args = [];
     let requestedUsername = null;
 
-    if (role) {
-      const validRoles = ["admin", "editor", "member", "viewer"];
-      if (!validRoles.includes(role)) {
-        res.status(400).json({ message: "Invalid role" });
-        return;
+    for (const field of PROFILE_FIELDS) {
+      if (updatesBody[field] === undefined) continue;
+      const value = updatesBody[field];
+      if (field === "username") {
+        if (typeof value !== "string")
+          return res.status(400).json({ message: "Username must be a string" });
+        requestedUsername = value.trim();
+        const validation = validateUsername(requestedUsername);
+        if (!validation.ok)
+          return res
+            .status(400)
+            .json({ message: validation.reason || "Invalid username" });
+        continue;
       }
-      updates.push("role = ?");
-      args.push(role);
-    }
-
-    if (membershipStatus) {
-      updates.push("membership_status = ?");
-      args.push(membershipStatus);
-    }
-
-    if (accountStatus) {
-      updates.push("account_status = ?");
-      args.push(accountStatus);
-    }
-
-    if (first_name !== undefined) {
-      updates.push("first_name = ?");
-      args.push(first_name);
-    }
-
-    if (last_name !== undefined) {
-      updates.push("last_name = ?");
-      args.push(last_name);
-    }
-
-    if (username !== undefined) {
-      if (typeof username !== "string") {
-        res.status(400).json({ message: "Username must be a string" });
-        return;
+      if (field === "favorite_shop_id") {
+        const parsed = value === null || value === "" ? null : Number(value);
+        if (parsed !== null && (!Number.isInteger(parsed) || parsed <= 0)) {
+          return res.status(400).json({ message: "Invalid favorite shop" });
+        }
+        updates.push(`${field} = ?`);
+        args.push(parsed);
+        continue;
       }
-
-      requestedUsername = username.trim();
-
-      const validation = validateUsername(requestedUsername);
-      if (!validation.ok) {
-        res
-          .status(400)
-          .json({ message: validation.reason || "Invalid username" });
-        return;
+      if (
+        field === "profile_visibility" &&
+        value !== "public" &&
+        value !== "private"
+      ) {
+        return res.status(400).json({ message: "Invalid profile visibility" });
       }
-    }
-
-    if (avatar !== undefined) {
-      updates.push("avatar = ?");
-      args.push(avatar);
-    }
-
-    if (bio !== undefined) {
-      updates.push("bio = ?");
-      args.push(typeof bio === "string" ? bio.trim().slice(0, 280) : null);
-    }
-
-    if (favorite_sandwich !== undefined) {
-      updates.push("favorite_sandwich = ?");
+      updates.push(`${field} = ?`);
       args.push(
-        typeof favorite_sandwich === "string"
-          ? favorite_sandwich.trim().slice(0, 80)
-          : null,
+        field === "bio" && typeof value === "string"
+          ? value.trim().slice(0, 280)
+          : value,
       );
     }
 
-    if (favorite_shop_id !== undefined) {
-      const parsedFavoriteShopId =
-        favorite_shop_id === null || favorite_shop_id === ""
-          ? null
-          : Number(favorite_shop_id);
-
-      if (
-        parsedFavoriteShopId !== null &&
-        (!Number.isInteger(parsedFavoriteShopId) || parsedFavoriteShopId <= 0)
-      ) {
-        res.status(400).json({ message: "Invalid favorite shop" });
-        return;
+    if (updatesBody.role !== undefined) {
+      if (!isAdmin(req))
+        return res.status(403).json({ message: "Insufficient permissions" });
+      if (!["admin", "editor", "member", "viewer"].includes(updatesBody.role)) {
+        return res.status(400).json({ message: "Invalid role" });
       }
-
-      updates.push("favorite_shop_id = ?");
-      args.push(parsedFavoriteShopId);
+      updates.push("role = ?");
+      args.push(updatesBody.role);
     }
-
-    if (profile_visibility !== undefined) {
-      if (profile_visibility !== "public" && profile_visibility !== "private") {
-        res.status(400).json({ message: "Invalid profile visibility" });
-        return;
+    if (updatesBody.accountStatus !== undefined) {
+      if (!isAdmin(req))
+        return res.status(403).json({ message: "Insufficient permissions" });
+      if (!["active", "suspended"].includes(updatesBody.accountStatus)) {
+        return res.status(400).json({ message: "Invalid account status" });
       }
-
-      updates.push("profile_visibility = ?");
-      args.push(profile_visibility);
+      updates.push("account_status = ?");
+      args.push(updatesBody.accountStatus);
     }
 
     try {
-      if (requestedUsername !== null && !(await hasUsernameFinalizedAt())) {
-        res.status(409).json({
-          message:
-            "Username updates are unavailable until migrations are applied",
-        });
-        return;
-      }
-
-      const existing = await executeQuery(
-        "SELECT id, username, username_finalized_at FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1",
-        [userId],
-      );
-
-      if (!existing.length) {
-        res.status(404).json({ message: "User not found" });
-        return;
-      }
-
       if (requestedUsername !== null) {
-        const normalizedUsername = sanitizeUsername(requestedUsername);
-        const currentUsername = String(existing[0].username ?? "");
-        const hasFinalized = Boolean(existing[0].username_finalized_at);
-
-        if (hasFinalized) {
-          res.status(400).json({ message: "Username is already finalized" });
-          return;
-        }
-
+        const columns = await executeQuery("PRAGMA table_info(users)");
         if (
-          currentUsername.toLowerCase() !== normalizedUsername.toLowerCase()
+          !columns.some(
+            (column) => String(column.name) === "username_finalized_at",
+          )
         ) {
-          updates.push("username = ?");
-          args.push(normalizedUsername);
-          updates.push("username_finalized_at = CURRENT_TIMESTAMP");
+          return res.status(409).json({
+            message:
+              "Username updates are unavailable until migrations are applied",
+          });
+        }
+        const existing = await executeQuery(
+          "SELECT username, username_finalized_at FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1",
+          [userId],
+        );
+        if (!existing.length)
+          return res.status(404).json({ message: "User not found" });
+        if (existing[0].username_finalized_at)
+          return res
+            .status(400)
+            .json({ message: "Username is already finalized" });
+        const normalized = sanitizeUsername(requestedUsername);
+        if (
+          String(existing[0].username ?? "").toLowerCase() !==
+          normalized.toLowerCase()
+        ) {
+          updates.push(
+            "username = ?",
+            "username_finalized_at = CURRENT_TIMESTAMP",
+          );
+          args.push(normalized);
         }
       }
-
-      if (!updates.length) {
-        res.status(400).json({ message: "No updates provided" });
-        return;
-      }
-
+      if (!updates.length)
+        return res.status(400).json({ message: "No updates provided" });
       await executeQuery(
         `UPDATE users SET ${updates.join(", ")}, date_modified = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL`,
         [...args, userId],
       );
       const rows = await executeQuery(
-        "SELECT * FROM users WHERE id = ? AND deleted_at IS NULL",
+        `SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
         [userId],
       );
-      res.status(200).json(rows[0] || null);
+      return res.status(200).json(rows[0] ? toSafeUser(rows[0]) : null);
     } catch (error) {
-      console.error("Failed to update user:", error);
-      res.status(500).json({ message: "Failed to update user" });
+      console.error("Failed to update user profile:", error);
+      return res.status(500).json({ message: "Failed to update user" });
     }
-    return;
   }
 
   if (req.method === "DELETE") {
@@ -216,44 +203,28 @@ export default async function handler(req, res) {
         "SELECT id FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1",
         [userId],
       );
-
-      if (!existing.length) {
-        res.status(404).json({ message: "User not found" });
-        return;
-      }
-
+      if (!existing.length)
+        return res.status(404).json({ message: "User not found" });
       await executeQuery(
-        `
-          UPDATE users
-          SET
-            email = ?,
-            first_name = NULL,
-            last_name = NULL,
-            avatar = NULL,
-            verification_token = NULL,
-            token_expiry = NULL,
-            reset_token = NULL,
-            verified = 0,
-            hashed_password = ?,
-            membership_status = 'deleted',
-            account_status = 'deleted',
-            deleted_at = CURRENT_TIMESTAMP,
-            date_modified = CURRENT_TIMESTAMP
-          WHERE id = ? AND deleted_at IS NULL
-        `,
+        `UPDATE users SET email = ?, first_name = NULL, last_name = NULL, avatar = NULL,
+          verification_token = NULL, token_expiry = NULL, reset_token = NULL,
+          verified = 0, hashed_password = ?, account_status = 'deleted',
+          deleted_at = CURRENT_TIMESTAMP,
+          date_modified = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL`,
         [
-          buildDeletedEmail(userId),
+          `deleted-user-${userId}-${Date.now()}@deleted.local`,
           `deleted-account-${userId}-${Date.now()}`,
           userId,
         ],
       );
-      res.status(204).end();
+      return res.status(204).end();
     } catch (error) {
-      console.error("Failed to delete user:", error);
-      res.status(500).json({ message: "Failed to delete user" });
+      console.error("Failed to delete user account:", error);
+      return res.status(500).json({ message: "Failed to delete user" });
     }
-    return;
   }
 
-  res.status(405).json({ message: "Method Not Allowed" });
+  return res.status(405).json({ message: "Method Not Allowed" });
 }
+
+export default withDbUser(handler);

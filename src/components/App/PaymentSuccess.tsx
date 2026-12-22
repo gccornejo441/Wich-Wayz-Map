@@ -1,13 +1,11 @@
-import { useLocation } from "react-router-dom";
-import { toSafeUserMetadata, useAuth } from "../../context/authContext";
+import { useAuth } from "../../context/authContext";
 import { useEffect, useState } from "react";
-import { getUserById } from "../../services/apiClient";
+import { getMyUserMetadata } from "../../services/apiClient";
 import Confetti from "react-confetti";
 import { ROUTES } from "../../constants/routes";
 
 const PaymentSuccess = () => {
   const { setUserMetadata } = useAuth();
-  const location = useLocation();
   const [membershipStatus, setMembershipStatus] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [windowDimensions, setWindowDimensions] = useState({
@@ -16,38 +14,23 @@ const PaymentSuccess = () => {
   });
 
   useEffect(() => {
-    const updateSessionMetadata = async (userId: number) => {
+    const updateSessionMetadata = async () => {
       try {
-        const userMetadata = await getUserById(userId);
-        if (userMetadata) {
-          const safeMetadata = toSafeUserMetadata(userMetadata);
-          setUserMetadata(safeMetadata);
-          sessionStorage.setItem(
-            "safeUserMetadata",
-            JSON.stringify(safeMetadata),
-          );
-          setMembershipStatus(userMetadata.membershipStatus);
-          setUserName(userMetadata.username);
-        } else {
-          console.warn("User metadata not found for userId:", userId);
-        }
+        const userMetadata = await getMyUserMetadata();
+        setUserMetadata(userMetadata);
+        sessionStorage.setItem(
+          "safeUserMetadata",
+          JSON.stringify(userMetadata),
+        );
+        setMembershipStatus(userMetadata.membershipStatus);
+        setUserName(userMetadata.username);
       } catch (error) {
         console.error("Error retrieving user metadata:", error);
       }
     };
 
-    const queryParams = new URLSearchParams(location.search);
-    const userIdParam = queryParams.get("userId");
-
-    if (userIdParam) {
-      const userId = parseInt(userIdParam, 10);
-      if (!isNaN(userId)) {
-        updateSessionMetadata(userId);
-      } else {
-        console.warn("Invalid userId parameter:", userIdParam);
-      }
-    }
-  }, [location.search, setUserMetadata]);
+    updateSessionMetadata();
+  }, [setUserMetadata]);
 
   useEffect(() => {
     const handleResize = () => {
