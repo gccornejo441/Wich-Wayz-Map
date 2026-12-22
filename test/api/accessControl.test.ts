@@ -17,7 +17,10 @@ vi.mock("../../server/api/lib/usersTable.js", () => ({
   getUsersTableCapabilities: mocks.getUsersTableCapabilities,
 }));
 
-import { withVerifiedAccount } from "../../server/api/lib/withAuth.js";
+import {
+  withDbUser,
+  withVerifiedAccount,
+} from "../../server/api/lib/withAuth.js";
 
 const makeResponse = () => ({
   statusCode: 200,
@@ -48,6 +51,22 @@ describe("verified account access", () => {
         },
       ],
     });
+  });
+
+  it("rejects missing authentication before account-scoped handlers run", async () => {
+    const accountHandler = vi.fn((_req, res) =>
+      res.status(200).json({ ok: true }),
+    );
+    const res = makeResponse();
+
+    await withDbUser(accountHandler as never)(
+      { headers: {} } as never,
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(401);
+    expect(accountHandler).not.toHaveBeenCalled();
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it("rejects an unverified identity before the protected handler can write", async () => {

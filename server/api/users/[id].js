@@ -13,10 +13,44 @@ const PROFILE_FIELDS = new Set([
   "profile_visibility",
 ]);
 
-const SAFE_USER_COLUMNS = `id, firebase_uid, email, username, username_finalized_at,
-  verified, first_name, last_name, role, membership_status, account_status,
-  avatar, bio, favorite_sandwich, favorite_shop_id, profile_visibility,
-  auth_provider, date_created, last_login`;
+const SAFE_USER_COLUMNS = [
+  "id",
+  "firebase_uid",
+  "email",
+  "username",
+  "username_finalized_at",
+  "verified",
+  "first_name",
+  "last_name",
+  "role",
+  "membership_status",
+  "account_status",
+  "avatar",
+  "bio",
+  "favorite_sandwich",
+  "favorite_shop_id",
+  "profile_visibility",
+  "auth_provider",
+  "date_created",
+  "last_login",
+];
+
+const getUserColumns = async () => {
+  const columns = await executeQuery("PRAGMA table_info(users)");
+  return new Set(columns.map((column) => String(column.name)));
+};
+
+const getSafeUser = async (userId) => {
+  const columns = await getUserColumns();
+  const projection = SAFE_USER_COLUMNS.filter((column) =>
+    columns.has(column),
+  ).join(", ");
+  const rows = await executeQuery(
+    `SELECT ${projection} FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+    [userId],
+  );
+  return rows[0] ? toSafeUser(rows[0]) : null;
+};
 
 const toSafeUser = (user) => ({
   id: user.id,
@@ -55,13 +89,9 @@ async function handler(req, res) {
 
   if (req.method === "GET") {
     try {
-      const rows = await executeQuery(
-        `SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
-        [userId],
-      );
-      if (!rows.length)
-        return res.status(404).json({ message: "User not found" });
-      return res.status(200).json(toSafeUser(rows[0]));
+      const user = await getSafeUser(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      return res.status(200).json(user);
     } catch (error) {
       console.error("Failed to fetch user profile:", error);
       return res.status(500).json({ message: "Failed to fetch user" });
@@ -87,9 +117,21 @@ async function handler(req, res) {
     const updates = [];
     const args = [];
     let requestedUsername = null;
+    let availableColumns;
+    try {
+      availableColumns = await getUserColumns();
+    } catch (error) {
+      console.error("Failed to inspect user profile fields:", error);
+      return res.status(500).json({ message: "Failed to update user" });
+    }
 
     for (const field of PROFILE_FIELDS) {
       if (updatesBody[field] === undefined) continue;
+      if (!availableColumns.has(field)) {
+        return res.status(409).json({
+          message: "One or more profile fields are unavailable",
+        });
+      }
       const value = updatesBody[field];
       if (field === "username") {
         if (typeof value !== "string")
@@ -147,12 +189,7 @@ async function handler(req, res) {
 
     try {
       if (requestedUsername !== null) {
-        const columns = await executeQuery("PRAGMA table_info(users)");
-        if (
-          !columns.some(
-            (column) => String(column.name) === "username_finalized_at",
-          )
-        ) {
+        if (!availableColumns.has("username_finalized_at")) {
           return res.status(409).json({
             message:
               "Username updates are unavailable until migrations are applied",
@@ -186,11 +223,8 @@ async function handler(req, res) {
         `UPDATE users SET ${updates.join(", ")}, date_modified = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL`,
         [...args, userId],
       );
-      const rows = await executeQuery(
-        `SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
-        [userId],
-      );
-      return res.status(200).json(rows[0] ? toSafeUser(rows[0]) : null);
+      const user = await getSafeUser(userId);
+      return res.status(200).json(user);
     } catch (error) {
       console.error("Failed to update user profile:", error);
       return res.status(500).json({ message: "Failed to update user" });

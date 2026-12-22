@@ -31,6 +31,23 @@ const makeResponse = () => {
 describe("account route authorization", () => {
   beforeEach(() => executeQuery.mockReset());
 
+  const baseColumns = [
+    "id",
+    "firebase_uid",
+    "email",
+    "username",
+    "verified",
+    "first_name",
+    "last_name",
+    "role",
+    "membership_status",
+    "account_status",
+    "avatar",
+    "date_created",
+    "last_login",
+    "deleted_at",
+  ].map((name) => ({ name }));
+
   it("rejects access to another account before any database operation", async () => {
     const req = {
       method: "PATCH",
@@ -70,7 +87,7 @@ describe("account route authorization", () => {
   );
 
   it("returns only the explicit safe account fields to its owner", async () => {
-    executeQuery.mockResolvedValueOnce([
+    executeQuery.mockResolvedValueOnce(baseColumns).mockResolvedValueOnce([
       {
         id: 1,
         firebase_uid: "uid-1",
@@ -96,24 +113,29 @@ describe("account route authorization", () => {
     expect(res.body).toMatchObject({ id: 1, email: "user@example.test" });
     expect(res.body).not.toHaveProperty("hashed_password");
     expect(res.body).not.toHaveProperty("reset_token");
-    expect(executeQuery).toHaveBeenCalledOnce();
-    expect(executeQuery.mock.calls[0][0]).toContain(
+    expect(executeQuery).toHaveBeenCalledTimes(2);
+    expect(executeQuery.mock.calls[1][0]).toContain(
       "SELECT id, firebase_uid, email, username",
     );
+    expect(executeQuery.mock.calls[1][0]).not.toContain("bio");
   });
 
   it("allows an administrator to change a role through the account route", async () => {
-    executeQuery.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      {
-        id: 1,
-        firebase_uid: "uid-1",
-        email: "user@example.test",
-        username: "sample",
-        role: "editor",
-        membership_status: "unverified",
-        account_status: "active",
-      },
-    ]);
+    executeQuery
+      .mockResolvedValueOnce(baseColumns)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(baseColumns)
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          firebase_uid: "uid-1",
+          email: "user@example.test",
+          username: "sample",
+          role: "editor",
+          membership_status: "unverified",
+          account_status: "active",
+        },
+      ]);
     const req = {
       method: "PATCH",
       query: { id: "1" },
@@ -126,8 +148,27 @@ describe("account route authorization", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toMatchObject({ id: 1, role: "editor" });
-    expect(executeQuery.mock.calls[0][0]).toMatch(
+    expect(executeQuery.mock.calls[1][0]).toMatch(
       /^UPDATE users SET role = \?/,
+    );
+  });
+
+  it("rejects profile fields absent from the database schema without writing", async () => {
+    executeQuery.mockResolvedValueOnce(baseColumns);
+    const req = {
+      method: "PATCH",
+      query: { id: "1" },
+      body: { bio: "Synthetic profile" },
+      dbUser: { id: 1, role: "member" },
+    };
+    const res = makeResponse();
+
+    await handler(req as never, res as never);
+
+    expect(res.statusCode).toBe(409);
+    expect(executeQuery).toHaveBeenCalledOnce();
+    expect(String(executeQuery.mock.calls[0][0])).toContain(
+      "PRAGMA table_info",
     );
   });
 });
