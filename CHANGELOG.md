@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.27.0](https://github.com/gccornejo441/Wich-Wayz-Map/compare/wich-wayz-v1.26.1...wich-wayz-v1.27.0) (2026-12-23)
+
+
+### Features
+
+* add isolated Netlify staging API routing ([0444bf2](https://github.com/gccornejo441/Wich-Wayz-Map/commit/0444bf2f4787139f8cb6b1c68011cb8d5d10aa4f))
+* update add new shop form ([#142](https://github.com/gccornejo441/Wich-Wayz-Map/issues/142)) ([7c48c12](https://github.com/gccornejo441/Wich-Wayz-Map/commit/7c48c123696f71eed99b82a44646c6e522a53fe5))
+
+
+### Bug Fixes
+
+* **deps:** update Axios and React Router within current majors ([#163](https://github.com/gccornejo441/Wich-Wayz-Map/issues/163)) ([95da790](https://github.com/gccornejo441/Wich-Wayz-Map/commit/95da79076b60ccf30960d59da71777d99fcf83e1))
+* enforce account authorization and verified-user actions ([#171](https://github.com/gccornejo441/Wich-Wayz-Map/issues/171)) ([b045010](https://github.com/gccornejo441/Wich-Wayz-Map/commit/b045010531a11cd0b7eb30932952f3298d9fdfbf))
+* restore shop context initialization ([5dc9f0c](https://github.com/gccornejo441/Wich-Wayz-Map/commit/5dc9f0cae4f3efd268c754edec74f376e07dbcc7)), closes [#156](https://github.com/gccornejo441/Wich-Wayz-Map/issues/156)
+* restore Vercel SPA deep-link routing ([8f1dc49](https://github.com/gccornejo441/Wich-Wayz-Map/commit/8f1dc491c2134b8b698b0b44ca705443631ceee4)), closes [#169](https://github.com/gccornejo441/Wich-Wayz-Map/issues/169)
+* secure membership payment link creation ([#174](https://github.com/gccornejo441/Wich-Wayz-Map/issues/174)) ([153a6cf](https://github.com/gccornejo441/Wich-Wayz-Map/commit/153a6cf7fd4f356fdcd1699748e20a39f9942a4c))
+
 ## [1.26.1](https://github.com/gccornejo441/Wich-Wayz-Map/compare/wich-wayz-v1.26.0...wich-wayz-v1.26.1) (2026-06-29)
 
 
