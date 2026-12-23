@@ -110,10 +110,7 @@ const SidebarFooter = () => {
 
     setIsCreatingPaymentLink(true);
     try {
-      const paymentLink = await createPaymentLink(
-        userMetadata?.id,
-        userMetadata?.email,
-      );
+      const paymentLink = await createPaymentLink();
       closeAllMenus();
       window.location.href = paymentLink;
     } catch (error) {
