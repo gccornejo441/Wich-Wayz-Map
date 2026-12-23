@@ -299,13 +299,16 @@ def main():
     rows.sort(key=lambda r: (status_order[r["review_status"]], confidence_order[r["screening_confidence"]], r["city"].casefold(), r["shop_name"].casefold(), r["source_id"]))
     args.out.mkdir(parents=True, exist_ok=False)
     write_json(args.out / "review.json", rows)
-    with (args.out / "review.csv").open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=FIELDS)
-        writer.writeheader()
-        writer.writerows({k: spreadsheet_value(row.get(k)) for k in FIELDS} for row in rows)
+    candidate_rows = [row for row in rows if row["decision"] == "review"]
+    write_json(args.out / "candidates.json", candidate_rows)
+    for file_name, export_rows in (("review.csv", rows), ("candidates.csv", candidate_rows)):
+        with (args.out / file_name).open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows({k: spreadsheet_value(row.get(k)) for k in FIELDS} for row in export_rows)
     report = {
         "input_sha256": hashlib.sha256(args.input.read_bytes()).hexdigest(),
-        "release": args.release, "bbox": args.bbox, "total": len(rows),
+        "release": args.release, "bbox": args.bbox, "total": len(rows), "candidate_count": len(candidate_rows),
         "decision_counts": dict(Counter(r["decision"] for r in rows)),
         "duplicate_counts": dict(Counter(r["duplicate_status"] for r in rows)),
         "review_reason_counts": dict(Counter(reason for r in rows for reason in r["review_reasons"])),
