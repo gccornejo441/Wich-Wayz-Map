@@ -132,7 +132,7 @@ class DiscoveryTests(unittest.TestCase):
             for name in ("first", "second"):
                 subprocess.run([sys.executable, str(script), "--input", str(inp), "--release", "synthetic-test",
                                 "--out", str(root / name)], check=True, capture_output=True)
-            for name in ("review.json", "review.csv", "report.json"):
+            for name in ("review.json", "review.csv", "candidates.json", "candidates.csv", "report.json"):
                 self.assertEqual((root / "first" / name).read_bytes(), (root / "second" / name).read_bytes())
             report = json.loads((root / "first" / "report.json").read_text())
             self.assertEqual(report["eligible_for_publication"], 0)
@@ -140,6 +140,9 @@ class DiscoveryTests(unittest.TestCase):
             exported = json.loads((root / "first" / "review.json").read_text())
             self.assertEqual(exported[0]["source_licenses"], ["CDLA-Permissive-2.0"])
             self.assertEqual(exported[0]["source_provenance"], [{"dataset": "synthetic_source", "license": "CDLA-Permissive-2.0"}])
+            self.assertEqual(report["candidate_count"], 1)
+            candidate_rows = json.loads((root / "first" / "candidates.json").read_text())
+            self.assertEqual([row["shop_name"] for row in candidate_rows], ["Example Deli"])
             self.assertFalse(report["inventory_provided"])
 
 
