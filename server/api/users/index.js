@@ -45,9 +45,6 @@ async function handler(req, res) {
       email,
       firstName = null,
       lastName = null,
-      role = "member",
-      membershipStatus = "unverified",
-      accountStatus = "active",
       avatar = null,
       authProvider = "password",
     } = req.body || {};
@@ -80,10 +77,10 @@ async function handler(req, res) {
         null,
         firstName,
         lastName,
-        role,
+        "member",
         verified,
-        membershipStatus,
-        accountStatus,
+        "unverified",
+        "active",
         avatar,
       ];
 
@@ -136,8 +133,5 @@ async function handler(req, res) {
 }
 
 export default async function wrappedHandler(req, res) {
-  if (req.method === "GET") {
-    return withRole(["admin"])(handler)(req, res);
-  }
-  return handler(req, res);
+  return withRole(["admin"])(handler)(req, res);
 }

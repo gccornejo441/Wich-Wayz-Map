@@ -1,5 +1,5 @@
 import { executeQuery } from "../lib/db.js";
-import { withDbUser } from "../lib/withAuth.js";
+import { withVerifiedAccount } from "../lib/withAuth.js";
 
 async function toggleSavedShop(req, res) {
   const shopIdRaw = req.body?.shopId ?? req.body?.shop_id;
@@ -40,4 +40,4 @@ async function toggleSavedShop(req, res) {
   }
 }
 
-export default withDbUser(toggleSavedShop);
+export default withVerifiedAccount(toggleSavedShop);

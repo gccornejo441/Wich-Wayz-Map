@@ -1,4 +1,4 @@
-import { withActiveAccount } from "./lib/withAuth.js";
+import { withVerifiedAccount } from "./lib/withAuth.js";
 import { getTursoClient } from "./lib/turso.js";
 import { withRateLimit } from "./lib/rateLimiter.js";
 import { withRecaptcha } from "./lib/recaptchaValidator.js";
@@ -53,5 +53,7 @@ async function handler(req, res) {
 
 // Apply security middleware stack: IP blacklist → Rate limit → reCAPTCHA → Auth → Handler
 export default withIpBlacklist()(
-  withRateLimit("vote")(withRecaptcha("vote", 0.1)(withActiveAccount(handler))),
+  withRateLimit("vote")(
+    withRecaptcha("vote", 0.1)(withVerifiedAccount(handler)),
+  ),
 );

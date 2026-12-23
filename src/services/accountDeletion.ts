@@ -4,6 +4,7 @@ import {
   reauthenticateWithCredential,
   deleteUser as firebaseDeleteUser,
 } from "firebase/auth";
+import { authApiRequest } from "./apiClient";
 
 export class RequiresRecentLoginError extends Error {
   constructor(message = "Recent authentication required") {
@@ -23,26 +24,21 @@ export const reauthWithPassword = async (password: string): Promise<void> => {
 };
 
 export const deleteAccountCallable = async (userId: number): Promise<void> => {
-  const response = await fetch("/api/delete-account", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ userId }),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json();
+  void userId;
+  try {
+    await authApiRequest<{ ok: boolean }>("/delete-account", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+  } catch (error) {
     if (
-      errorData.code === "unauthenticated" ||
-      errorData.message?.includes("recent")
+      error instanceof Error &&
+      error.message.toLowerCase().includes("recent")
     ) {
-      throw new RequiresRecentLoginError(errorData.message);
+      throw new RequiresRecentLoginError(error.message);
     }
-    throw new Error(errorData.message || "Failed to delete account");
+    throw error;
   }
-
-  return response.json();
 };
 
 export const deleteAccountAndSignOut = async (

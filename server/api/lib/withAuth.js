@@ -88,6 +88,17 @@ export const withActiveAccount = (handler) => {
   });
 };
 
+export const withVerifiedAccount = (handler) => {
+  return withActiveAccount(async (req, res) => {
+    if (!req.firebaseUser.emailVerified && req.dbUser.role !== "admin") {
+      return res.status(403).json({
+        error: "Verified account required for this operation",
+      });
+    }
+    return handler(req, res);
+  });
+};
+
 export const withRole = (allowedRoles) => {
   return (handler) =>
     withDbUser(async (req, res) => {

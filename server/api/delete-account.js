@@ -1,4 +1,5 @@
 import { db } from "./lib/db.js";
+import { withDbUser } from "./lib/withAuth.js";
 
 const BATCH_SIZE = 450;
 const buildDeletedEmail = (userId) =>
@@ -55,19 +56,18 @@ const deleteBatch = async (
   return deletedCount;
 };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     res.status(405).json({ message: "Method not allowed" });
     return;
   }
 
-  const userIdRaw = req.body?.userId;
-  const userId = Number(userIdRaw);
+  const userId = Number(req.dbUser?.id);
 
   if (!Number.isInteger(userId) || userId <= 0) {
     res.status(400).json({
       code: "invalid-argument",
-      message: "userId is required and must be a positive integer",
+      message: "Authenticated account is required",
     });
     return;
   }
@@ -167,3 +167,5 @@ export default async function handler(req, res) {
     });
   }
 }
+
+export default withDbUser(handler);

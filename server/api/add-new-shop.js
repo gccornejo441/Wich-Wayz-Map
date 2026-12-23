@@ -1,4 +1,4 @@
-import { withActiveAccount } from "./lib/withAuth.js";
+import { withVerifiedAccount } from "./lib/withAuth.js";
 import { db } from "./lib/db.js";
 import {
   normalizeBrandDisplayName,
@@ -836,4 +836,4 @@ async function handler(req, res) {
 
 // Apply security middleware stack: Rate limit → Auth → Handler
 // Note: reCAPTCHA temporarily disabled for development
-export default withRateLimit("submit_shop")(withActiveAccount(handler));
+export default withRateLimit("submit_shop")(withVerifiedAccount(handler));

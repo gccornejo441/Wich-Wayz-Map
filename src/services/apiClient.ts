@@ -1,4 +1,3 @@
-import { UserMetadata } from "@context/authContext";
 import { SafeUserMetadata } from "@models/SafeUserMetadata";
 import { Category } from "@models/Category";
 import { getIdToken } from "firebase/auth";
@@ -91,47 +90,20 @@ export const getMyUserMetadata = async (): Promise<SafeUserMetadata> => {
   return authApiRequest<SafeUserMetadata>("/users/me");
 };
 
-export const storeUser = async (userDetails: {
-  firebaseUid: string;
-  email: string;
-  hashedPassword: string;
+export interface ProfileUpdate {
+  first_name?: string | null;
+  last_name?: string | null;
   username?: string;
-  membershipStatus: string;
-  firstName: string | null;
-  lastName: string | null;
-}) => {
-  return apiRequest<UserMetadata>("/users", {
-    method: "POST",
-    body: JSON.stringify(userDetails),
-  });
-};
-
-export const getUserById = async (
-  userId: number,
-): Promise<UserMetadata | null> => {
-  try {
-    return await apiRequest<UserMetadata>(`/users/${userId}`);
-  } catch (error) {
-    if ((error as ApiError).status === 404) {
-      return null;
-    }
-    throw error;
-  }
-};
-
-export const updateMembershipStatus = async (
-  userId: number,
-  status: string,
-) => {
-  await authApiRequest(`/users/${userId}`, {
-    method: "PATCH",
-    body: JSON.stringify({ membershipStatus: status }),
-  });
-};
+  avatar?: string | null;
+  bio?: string | null;
+  favorite_sandwich?: string | null;
+  favorite_shop_id?: number | null;
+  profile_visibility?: "public" | "private";
+}
 
 export const updateUserProfile = async (
   userId: number,
-  updates: Record<string, unknown>,
+  updates: ProfileUpdate,
 ) => {
   await authApiRequest(`/users/${userId}`, {
     method: "PATCH",
