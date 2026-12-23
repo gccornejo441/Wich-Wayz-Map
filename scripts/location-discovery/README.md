@@ -37,11 +37,9 @@ If authorized, supply `--inventory /path/to/public-listing-export.csv` with colu
 
 Outputs:
 
-- `review.json`: canonical review-only records and provenance.
-- `review.csv`: spreadsheet-friendly review-only records, with formula-prefix protection. Deliberately not the exact admin import template.
-- `report.json`: source checksum, release, bounds, decision/duplicate/reason counts. No eligible-to-publish records.
-
-Do not upload the review CSV directly into the application's Admin Bulk Shop Upload. After a separate implementation approval, map confirmed rows to the existing CSV headers (`shop_name,shop_description,address,address_second,city,state,zip,country,latitude,longitude,phone,website_url,categories,chain_attestation,estimated_location_count,eligibility_confirmed`), choose valid app categories and write truthful descriptions, validate all eligibility attestations and source licenses, reject unresolved duplicates, and require verified coordinates so the upload cannot fall back to billable or non-retainable geocoding. Keep source IDs/license/evidence in a separate provenance record associated with approved listings. Test in an isolated staging database, with controlled batch size, audit records and rollback. Reuse the existing `BulkUploadCard`, CSV parser and authenticated submission logic rather than bypassing them.
+- candidates.json and candidates.csv: only the unapproved review leads, ordered by review status and screening confidence. The CSV protects spreadsheet formula prefixes and is not the admin import template.
+- review.json and review.csv: the full screening population, including excluded records, for audit and aggregate review.
+- report.json: source checksum, release, bounds, decision/duplicate/reason counts. No eligible-to-publish records.
 
 ## Capacity planning
 
