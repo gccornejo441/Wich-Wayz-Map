@@ -3,38 +3,46 @@ import { join, sep } from "path";
 import { pathToFileURL } from "url";
 
 async function parseBody(req) {
-  if (req.body !== undefined) {
-    return;
-  }
-
-  if (
-    req.method === "GET" ||
-    req.method === "HEAD" ||
-    req.method === "DELETE"
-  ) {
-    return;
-  }
-
-  return new Promise((resolve) => {
-    let data = "";
-    req.on("data", (chunk) => {
-      data += chunk.toString();
-    });
-    req.on("end", () => {
+  if (req.rawBody !== undefined) {
+    req.rawBody = Buffer.isBuffer(req.rawBody)
+      ? req.rawBody
+      : Buffer.from(req.rawBody);
+    if (req.body === undefined) {
+      const text = req.rawBody.toString("utf8");
       try {
-        req.body = data ? JSON.parse(data) : {};
+        req.body = text ? JSON.parse(text) : {};
       } catch {
-        req.body = data;
+        req.body = text;
       }
-      resolve();
-    });
-    req.on("error", () => {
-      req.body = {};
-      resolve();
-    });
-  });
-}
+    }
+    return;
+  }
 
+  if (req.body !== undefined) {
+    req.rawBody = Buffer.from(
+      typeof req.body === "string" ? req.body : JSON.stringify(req.body),
+    );
+    return;
+  }
+
+  if (["GET", "HEAD", "DELETE"].includes(req.method)) return;
+
+  req.rawBody = await new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (chunk) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+
+  const text = req.rawBody.toString("utf8");
+  try {
+    req.body = text ? JSON.parse(text) : {};
+  } catch {
+    req.body = text;
+  }
+}
 let routeCache = null;
 
 async function buildRouteMap() {
@@ -264,3 +272,9 @@ export default async function handler(req, res) {
     }
   }
 }
+
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};

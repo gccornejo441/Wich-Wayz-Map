@@ -8,29 +8,33 @@ export async function handler(event) {
 
   const headers = event.headers || {};
   const contentType = headers["content-type"] || headers["Content-Type"] || "";
-  let body = event.body || "";
+  const encodedBody = event.body || "";
+  const rawBody = event.isBase64Encoded
+    ? Buffer.from(encodedBody, "base64")
+    : Buffer.from(encodedBody, "utf8");
+  let body = encodedBody;
   if (body && contentType.includes("application/json")) {
     try {
-      body = JSON.parse(
-        event.isBase64Encoded ? Buffer.from(body, "base64").toString() : body,
-      );
+      body = JSON.parse(rawBody.toString("utf8"));
     } catch {
-      body = event.body || "";
+      body = encodedBody;
     }
   }
 
+  let bodyEmitted = false;
   const req = {
     method: event.httpMethod || "GET",
     headers,
     query,
     body,
+    rawBody,
     params: {},
-    on(event, listener) {
-      if (event === "data" && body)
-        listener(
-          Buffer.from(typeof body === "string" ? body : JSON.stringify(body)),
-        );
-      if (event === "end") listener();
+    on(name, listener) {
+      if (name === "data" && !bodyEmitted && rawBody.length > 0) {
+        bodyEmitted = true;
+        listener(rawBody);
+      }
+      if (name === "end") listener();
       return this;
     },
   };
