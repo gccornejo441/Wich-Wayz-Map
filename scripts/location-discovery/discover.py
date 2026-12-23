@@ -23,14 +23,18 @@ KNOWN_CHAINS = {
     "mcalisters deli", "panera", "panera bread", "potbelly", "pret a manger",
     "quiznos", "schlotzskys", "subway", "togo", "togos", "wich wich",
     "capriottis", "penn station east coast subs", "penn station",
+    "honey baked ham", "the honey baked ham company", "jasons deli", "jason's deli",
+    "charleys philly steaks", "which wich superior sandwiches", "grouchos deli",
+    "roly poly", "roly poly sandwiches", "pita pit", "primohoagies", "american deli", "which wich",
 }
 FIELDS = [
     "source_id", "source_release", "shop_name", "address", "city", "state", "zip",
     "country", "latitude", "longitude", "website_url", "source_categories",
-    "source_datasets", "source_confidence", "brand_name", "operating_status",
+    "source_datasets", "source_licenses", "source_provenance", "source_confidence", "brand_name", "operating_status",
     "sandwich_evidence", "menu_evidence_url", "observed_brand_locations",
     "chain_attestation", "estimated_location_count", "eligibility_confirmed",
-    "duplicate_status", "duplicate_matches", "decision", "review_reasons",
+    "duplicate_status", "duplicate_matches", "screening_confidence", "review_status",
+    "decision", "review_reasons",
 ]
 
 
@@ -117,6 +121,8 @@ def flatten(feature, release):
         "longitude": point[0] if point else None, "latitude": point[1] if point else None,
         "website_url": website, "source_categories": cats,
         "source_datasets": sorted({clean(obj(s).get("dataset")) for s in seq(p.get("sources")) if clean(obj(s).get("dataset"))}),
+        "source_licenses": sorted({clean(obj(s).get("license")) for s in seq(p.get("sources")) if clean(obj(s).get("license"))}),
+        "source_provenance": [{"dataset": dataset, "license": license} for dataset, license in sorted({(clean(obj(s).get("dataset")), clean(obj(s).get("license"))) for s in seq(p.get("sources")) if clean(obj(s).get("dataset")) or clean(obj(s).get("license"))})],
         "source_confidence": confidence, "brand_name": clean(obj(brand.get("names")).get("primary")),
         "operating_status": clean(p.get("operating_status")), "multiple_addresses": len(addresses) > 1,
     }
@@ -222,13 +228,18 @@ def assess(features, release, bbox, evidence=None, inventory=None, near_m=100):
         if status in {"exact_duplicate", "probable_duplicate"}:
             reasons.append(status)
         row.pop("multiple_addresses")
+        complete = bool(source_id and name and addr and row["country"] == "US" and re.fullmatch(r"[A-Z]{2}", row["state"]) and re.fullmatch(r"\d{5}(?:-?\d{4})?", row["zip"]))
+        high_screen = specialist and complete and row["source_confidence"] is not None and row["source_confidence"] >= 0.75 and row["operating_status"] == "open" and status == "new"
+        screening_confidence = "high" if high_screen else "medium" if (specialist or name_signal) else "low"
+        review_status = "excluded" if decision == "excluded" else "duplicate_review" if status in {"exact_duplicate", "probable_duplicate"} else "manual_review_required"
         row.update({
             "sandwich_evidence": "specialist_category" if specialist else "reviewer_menu_note" if menu else "name_signal" if name_signal else "none",
             "menu_evidence_url": menu_url if menu else "", "observed_brand_locations": observed,
             "chain_attestation": "yes" if known_chain(row) or supplied.get("chain_attestation") == "yes" else "unsure",
             "estimated_location_count": "gte10" if observed >= 10 or supplied.get("estimated_location_count") == "gte10" else "unsure",
             "eligibility_confirmed": False, "duplicate_status": status,
-            "duplicate_matches": sorted(set(matches)), "decision": decision, "review_reasons": reasons,
+            "duplicate_matches": sorted(set(matches)), "screening_confidence": screening_confidence,
+            "review_status": review_status, "decision": decision, "review_reasons": reasons,
         })
         output.append(row)
         if name:
@@ -283,6 +294,9 @@ def main():
         inventory = []
     evidence = load_json(args.evidence) if args.evidence else {}
     rows = assess(data["features"], args.release, args.bbox, evidence, inventory)
+    confidence_order = {"high": 0, "medium": 1, "low": 2}
+    status_order = {"manual_review_required": 0, "duplicate_review": 1, "excluded": 2}
+    rows.sort(key=lambda r: (status_order[r["review_status"]], confidence_order[r["screening_confidence"]], r["city"].casefold(), r["shop_name"].casefold(), r["source_id"]))
     args.out.mkdir(parents=True, exist_ok=False)
     write_json(args.out / "review.json", rows)
     with (args.out / "review.csv").open("w", encoding="utf-8", newline="") as file:
@@ -296,6 +310,12 @@ def main():
         "duplicate_counts": dict(Counter(r["duplicate_status"] for r in rows)),
         "review_reason_counts": dict(Counter(reason for r in rows for reason in r["review_reasons"])),
         "sandwich_evidence_counts": dict(Counter(r["sandwich_evidence"] for r in rows)),
+        "source_license_counts": dict(Counter(license for r in rows for license in r["source_licenses"])),
+        "screening_confidence_counts": dict(Counter(r["screening_confidence"] for r in rows)),
+        "review_status_counts": dict(Counter(r["review_status"] for r in rows)),
+        "operating_status_counts": dict(Counter(r["operating_status"] or "missing" for r in rows)),
+        "review_city_counts": dict(Counter(r["city"] or "missing" for r in rows if r["decision"] == "review")),
+        "high_screening_review_count": sum(r["decision"] == "review" and r["screening_confidence"] == "high" for r in rows),
         "inventory_rows": len(inventory), "inventory_provided": bool(args.inventory),
         "eligible_for_publication": 0, "note": "Review artifacts only. No listing was approved or published.",
     }
