@@ -48,10 +48,10 @@ Do not upload the review CSV directly into the application's Admin Bulk Shop Upl
 A local in-memory SQLite experiment using the tracked staging schema with synthetic records (one independent shop, location, shop-location association and category association per listing, shared synthetic user/category) produced the following rough estimates. JSON approximated the unpaginated shops API response with one category per shop, 165-character synthetic description and a single location. Actual per-record size, traffic, provider billing and browser rendering were not measured.
 
 | Listings | SQLite pages (decimal MB) | Uncompressed JSON (decimal MB) | Listing row inserts | Approximate rows in a full shops query (1 category) |
-| --- | ---: | ---: | ---: | ---: |
-| 1,000 | 0.78 | 0.73 | 4,000 | 1,000 |
-| 5,000 | 2.97 | 3.67 | 20,000 | 5,000 |
-| 10,000 | 5.70 | 7.35 | 40,000 | 10,000 |
+| -------- | ------------------------: | -----------------------------: | ------------------: | --------------------------------------------------: |
+| 1,000    |                      0.78 |                           0.73 |               4,000 |                                               1,000 |
+| 5,000    |                      2.97 |                           3.67 |              20,000 |                                               5,000 |
+| 10,000   |                      5.70 |                           7.35 |              40,000 |                                              10,000 |
 
 These are illustrative total storage and logical operations, not a Turso quota guarantee (indexes, scans, multiple categories and sync/storage overhead matter). Current `GET /api/shops` loads the active catalog and associated categories, and `shopContext` caches it in IndexedDB. At 5k–10k listings, measure cold-load latency, API bytes/reads, map rendering responsiveness and client search cost with synthetic data under #155 before approving expansion; only introduce viewport queries, pagination or clustering based on evidence. Do not enable a recurring ingestion job before that assessment.
 
