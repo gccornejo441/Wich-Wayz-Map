@@ -1,55 +1,60 @@
 import Stripe from "stripe";
+import { withVerifiedAccount } from "./lib/withAuth.js";
+import { withRateLimit } from "./lib/rateLimiter.js";
 
-/**
- * Handles POST requests to create a payment link for a user.
- *
- * POST /api/create-payment-link
- */
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", ["POST"]);
     return res.status(405).json({ error: "Method Not Allowed" });
   }
 
-  const { userId, email } = req.body;
+  const firebaseUser = req.firebaseUser;
+  const databaseUserId = Number(req.dbUser?.id);
+  const email =
+    typeof firebaseUser?.email === "string" ? firebaseUser.email.trim() : "";
 
-  if (userId === undefined || userId === null || !email) {
-    return res.status(400).json({ error: "Missing user metadata" });
+  if (
+    typeof firebaseUser?.uid !== "string" ||
+    !firebaseUser.uid.trim() ||
+    !Number.isSafeInteger(databaseUserId) ||
+    databaseUserId <= 0
+  ) {
+    return res.status(401).json({ error: "Authenticated account required" });
   }
 
-  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-  if (!stripeSecretKey) {
-    console.error(
-      "Error creating payment link: missing STRIPE_SECRET_KEY environment variable",
-    );
-    return res.status(500).json({
-      error: "Failed to create payment link",
-      message: "Payment service is not configured.",
+  if (!firebaseUser.emailVerified) {
+    return res.status(403).json({ error: "Verified account required" });
+  }
+
+  if (!email) {
+    return res.status(400).json({
+      error: "Verified account email required",
     });
   }
 
-  const membershipPriceId =
-    process.env.STRIPE_MEMBERSHIP_PRICE_ID || "price_1QN3orG3MtoJKZ2HI4Ja1ihs";
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+  const membershipPriceId = process.env.STRIPE_MEMBERSHIP_PRICE_ID?.trim();
 
-  if (!process.env.STRIPE_MEMBERSHIP_PRICE_ID) {
-    console.warn(
-      "STRIPE_MEMBERSHIP_PRICE_ID is not set; falling back to default price ID.",
-    );
+  if (
+    !stripeSecretKey ||
+    !membershipPriceId ||
+    !/^price_[A-Za-z0-9]+$/.test(membershipPriceId)
+  ) {
+    return res.status(503).json({
+      error: "Payment service is not configured.",
+    });
   }
 
-  const stripe = new Stripe(stripeSecretKey, {
-    apiVersion: "2024-11-20.acacia",
-  });
-
-  const normalizedUserId = String(userId).trim();
-  const normalizedEmail = String(email).trim();
-
-  if (!normalizedUserId || !normalizedEmail) {
-    return res.status(400).json({ error: "Missing user metadata" });
-  }
+  const normalizedUserId = String(databaseUserId);
 
   try {
-    const redirectUrl = `https://www.wichwayz.com/payment-success?userId=${encodeURIComponent(normalizedUserId)}`;
+    const stripe = new Stripe(stripeSecretKey, {
+      apiVersion: "2024-11-20.acacia",
+    });
+
+    const redirectUrl =
+      "https://www.wichwayz.com/payment-success?userId=" +
+      encodeURIComponent(normalizedUserId);
 
     const paymentLink = await stripe.paymentLinks.create({
       line_items: [
@@ -66,17 +71,17 @@ export default async function handler(req, res) {
       },
       metadata: {
         userId: normalizedUserId,
-        email: normalizedEmail,
+        email,
       },
       payment_intent_data: {
         metadata: {
           userId: normalizedUserId,
-          email: normalizedEmail,
+          email,
         },
       },
     });
 
-    res.status(200).json({ url: paymentLink.url });
+    return res.status(200).json({ url: paymentLink.url });
   } catch (error) {
     const message =
       error && typeof error === "object" && "message" in error
@@ -89,9 +94,13 @@ export default async function handler(req, res) {
 
     console.error("Error creating payment link:", { code, message });
 
-    res.status(500).json({
+    return res.status(500).json({
       error: "Failed to create payment link",
       message: "Unable to create a checkout link right now. Please try again.",
     });
   }
 }
+
+export default withRateLimit("create_payment_link")(
+  withVerifiedAccount(handler),
+);

@@ -56,7 +56,8 @@ const getRateLimitConfig = (action) => {
     login: { maxRequests: 10, windowMs: 60 * 60 * 1000 }, // 10 per hour
     vote: { maxRequests: 50, windowMs: 60 * 60 * 1000 }, // 50 per hour
     submit_shop: { maxRequests: 10, windowMs: 60 * 60 * 1000 }, // 10 per hour
-    reset_password: { maxRequests: 3, windowMs: 60 * 60 * 1000 }, // 3 per hour
+    reset_password: { maxRequests: 3, windowMs: 60 * 60 * 1000 },
+    create_payment_link: { maxRequests: 3, windowMs: 60 * 60 * 1000 },
   };
 
   const config = defaults[action] || {
