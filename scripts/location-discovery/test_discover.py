@@ -21,7 +21,7 @@ def feature(fid, name, category="sandwich_shop", longitude=-78.70, latitude=35.8
             "addresses": [{"freeform": street, "locality": "Synthetic City", "region": "US-NC", "postcode": postcode, "country": country}],
             "brand": {"names": {"primary": brand}} if brand else None,
             "websites": ["https://example.test/menu"], "confidence": confidence,
-            "operating_status": status, "sources": [{"dataset": "synthetic_source"}],
+            "operating_status": status, "sources": [{"dataset": "synthetic_source", "license": "CDLA-Permissive-2.0"}],
         },
     }
 
@@ -37,6 +37,10 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(row["state"], "NC")
         self.assertEqual(row["sandwich_evidence"], "specialist_category")
         self.assertEqual(row["source_datasets"], ["synthetic_source"])
+        self.assertEqual(row["source_licenses"], ["CDLA-Permissive-2.0"])
+        self.assertEqual(row["source_provenance"], [{"dataset": "synthetic_source", "license": "CDLA-Permissive-2.0"}])
+        self.assertEqual(row["screening_confidence"], "medium")
+        self.assertEqual(row["review_status"], "manual_review_required")
         self.assertEqual(row["chain_attestation"], "unsure")
         self.assertEqual(row["estimated_location_count"], "unsure")
         self.assertFalse(row["eligibility_confirmed"])
@@ -60,6 +64,11 @@ class DiscoveryTests(unittest.TestCase):
         for row in rows.values():
             self.assertEqual(row["decision"], "excluded")
             self.assertFalse(row["eligibility_confirmed"])
+
+    def test_additional_confirmed_chain_names_are_excluded(self):
+        rows = evaluate([feature("1", "Honey Baked Ham"), feature("2", "Jason’s Deli"), feature("3", "Which Wich Holly Springs"), feature("4", "Charleys Philly Steaks")])
+        self.assertTrue(all(row["decision"] == "excluded" for row in rows.values()))
+        self.assertTrue(all("chain_franchise_or_10_plus_brand" in row["review_reasons"] for row in rows.values()))
 
     def test_ten_distinct_addresses_exclude_brand(self):
         rows = evaluate([feature(str(i), "Example Subs", street=f"{i} Example Road") for i in range(10)])
@@ -127,6 +136,10 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertEqual((root / "first" / name).read_bytes(), (root / "second" / name).read_bytes())
             report = json.loads((root / "first" / "report.json").read_text())
             self.assertEqual(report["eligible_for_publication"], 0)
+            self.assertIn("source_license_counts", report)
+            exported = json.loads((root / "first" / "review.json").read_text())
+            self.assertEqual(exported[0]["source_licenses"], ["CDLA-Permissive-2.0"])
+            self.assertEqual(exported[0]["source_provenance"], [{"dataset": "synthetic_source", "license": "CDLA-Permissive-2.0"}])
             self.assertFalse(report["inventory_provided"])
 
 
