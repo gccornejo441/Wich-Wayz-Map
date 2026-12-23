@@ -21,7 +21,7 @@ Only reviewed commits are manually deployed to the staging site after validation
 
 Run these commands from a clean Linux checkout at the approved commit:
 
-~~~bash
+```bash
 nvm use 22.22.2
 npm ci
 npm run ci
@@ -29,7 +29,7 @@ npx --yes netlify-cli@27.33.0 link --id 11b87a6f-fcb8-4b40-aae7-30bb45eaf272
 npx --yes netlify-cli@27.33.0 status
 npx --yes netlify-cli@27.33.0 build --context production
 npx --yes netlify-cli@27.33.0 deploy --prod --no-build --dir dist --functions .netlify/functions --site 11b87a6f-fcb8-4b40-aae7-30bb45eaf272 --message "Issue <number> staging commit <full-sha>"
-~~~
+```
 
 The --prod flag publishes to the staging site's production URL; it does not target the Wich-Wayz Production site. Confirm the project ID and hostname before deploying. The WSL Netlify CLI may store its login token in a plaintext per-user config when no Linux keychain is available; do not print or copy that token, and run netlify logout after the deployment if the WSL session does not use a secure keychain.
 
